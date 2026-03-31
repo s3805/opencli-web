@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenCLI Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --bg-2: #0c1729;
+      --panel: rgba(15, 23, 42, 0.72);
+      --panel-strong: rgba(15, 23, 42, 0.88);
+      --line: rgba(148, 163, 184, 0.15);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #4f8cff;
+      --blue-2: #7dd3fc;
+      --green: #22c55e;
+      --red: #ef4444;
+      --shadow: 0 18px 60px rgba(0, 0, 0, 0.34);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(59,130,246,.22), transparent 32%),
+        radial-gradient(circle at top right, rgba(125,211,252,.18), transparent 24%),
+        linear-gradient(180deg, #06101d 0%, #091322 42%, #07101a 100%);
+    }
+    .shell { max-width: 1360px; margin: 0 auto; padding: 28px; }
+    .hero {
+      display: flex; justify-content: space-between; gap: 24px;
+      padding: 28px; border: 1px solid rgba(255,255,255,.08);
+      border-radius: 28px; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      backdrop-filter: blur(24px); box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0; font-size: 34px; letter-spacing: -.02em; }
+    .hero p { margin: 10px 0 0; color: var(--muted); line-height: 1.6; max-width: 720px; }
+    .hero-right { min-width: 320px; display: grid; gap: 12px; }
+    .status-card, .stat {
+      background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+      border-radius: 18px; padding: 16px 18px; backdrop-filter: blur(16px);
+    }
+    .diag-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+    .diag-item {
+      padding: 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.04);
+    }
+    .diag-head { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .dot {
+      width: 12px; height: 12px; border-radius: 999px;
+      background: #64748b; box-shadow: 0 0 0 4px rgba(100,116,139,.18);
+    }
+    .dot.ok { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.18); }
+    .dot.fail { background: #ef4444; box-shadow: 0 0 0 4px rgba(239,68,68,.18); }
+    .diag-desc { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px;
+      border-radius: 999px; background: rgba(34,197,94,.15); color: #d1fae5;
+      font-size: 13px; font-weight: 700;
+    }
+    .main { display: grid; grid-template-columns: 320px minmax(420px, 1fr) 420px; gap: 18px; margin-top: 20px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-xl);
+      padding: 20px; box-shadow: var(--shadow); backdrop-filter: blur(18px);
+    }
+    .panel h2, .panel h3 { margin: 0; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px; }
+    .panel-sub { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.5; }
+    .menu-list, .quick-list { display: grid; gap: 10px; }
+    .menu-item, .quick-item {
+      padding: 14px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.06);
+      background: rgba(255,255,255,.03); cursor: pointer;
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .menu-item:hover, .quick-item:hover { transform: translateY(-2px); border-color: rgba(125,211,252,.35); background: rgba(255,255,255,.05); }
+    .menu-item.active { border-color: rgba(79,140,255,.55); background: rgba(79,140,255,.12); }
+    .menu-title, .quick-title { font-weight: 700; }
+    .menu-desc, .quick-desc { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.5; }
+    .field { margin-top: 14px; }
+    .field label { display:block; margin-bottom: 8px; color: #cbd5e1; font-size: 14px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid rgba(255,255,255,.08); border-radius: 16px;
+      background: rgba(2, 6, 23, .5); color: var(--text); padding: 14px 16px;
+      font-size: 14px; outline: none;
+      transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: rgba(125, 211, 252, .55);
+      box-shadow: 0 0 0 4px rgba(59,130,246,.14);
+    }
+    textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .btn-row { display:flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    .btn {
+      appearance: none; border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
+      color: white; padding: 13px 18px; font-weight: 700; cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform .12s ease, box-shadow .18s ease, filter .18s ease;
+      backdrop-filter: blur(14px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 26px rgba(0,0,0,.24);
+    }
+    .btn::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.02));
+      pointer-events: none;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    .btn:active { transform: translateY(2px) scale(.99); box-shadow: inset 0 2px 8px rgba(0,0,0,.26); }
+    .btn-primary { background: linear-gradient(180deg, rgba(79,140,255,.95), rgba(37,99,235,.75)); }
+    .btn-secondary { background: linear-gradient(180deg, rgba(30,41,59,.9), rgba(15,23,42,.75)); }
+    .btn-ghost { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); }
+    .pill-row { display:flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .tiny-pill {
+      font-size: 12px; padding: 8px 10px; border-radius: 999px;
+      background: rgba(255,255,255,.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,.06);
+    }
+    .result-card, .log-card {
+      background: rgba(2,6,23,.45); border: 1px solid rgba(255,255,255,.06);
+      border-radius: 18px; padding: 16px; margin-top: 14px;
+    }
+    .result-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word;
+      color: #dbeafe; font-size: 13px; line-height: 1.55;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .files { display:grid; gap: 10px; margin-top: 14px; }
+    .file-item {
+      display:flex; justify-content: space-between; gap: 12px; align-items:center;
+      padding: 12px 14px; background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.05); border-radius: 14px;
+    }
+    .file-item a { color: #bfdbfe; text-decoration:none; font-weight: 600; }
+    .file-meta { color: var(--muted); font-size: 12px; }
+    .banner {
+      margin-top: 14px; padding: 13px 14px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.06); font-size: 14px;
+    }
+    .banner.success { background: rgba(34,197,94,.12); color: #dcfce7; }
+    .banner.error { background: rgba(239,68,68,.12); color: #fee2e2; }
+    .banner.info { background: rgba(59,130,246,.12); color: #dbeafe; }
+    .footer-note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+
+    /* Command pane */
+    .cmd-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .cmd-tab {
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      cursor: pointer; border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.04); color: var(--muted); transition: all .15s ease;
+    }
+    .cmd-tab:hover { border-color: rgba(125,211,252,.4); color: var(--text); }
+    .cmd-tab.active { background: rgba(79,140,255,.2); border-color: rgba(79,140,255,.55); color: #93c5fd; }
+    .cmd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .cmd-card {
+      padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,.06);
+      background: rgba(255,255,255,.03); cursor: pointer; transition: all .18s ease;
+    }
+    .cmd-card:hover { transform: translateY(-2px); border-color: rgba(125,211,252,.4); background: rgba(255,255,255,.06); }
+    .cmd-card.selected { border-color: rgba(79,140,255,.6); background: rgba(79,140,255,.12); }
+    .cmd-card-name { font-weight: 700; font-size: 14px; color: var(--text); }
+    .cmd-card-name-zh { color: #93c5fd; margin-left: 6px; }
+    .cmd-card-site { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .cmd-card-desc { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .cmd-selected-bar {
+      display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+      background: rgba(79,140,255,.1); border: 1px solid rgba(79,140,255,.25);
+      border-radius: 14px; margin-bottom: 14px;
+    }
+    .cmd-selected-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .cmd-preview {
+      font-family: ui-monospace, monospace; font-size: 13px; color: #93c5fd;
+      background: rgba(0,0,0,.3); padding: 4px 10px; border-radius: 8px;
+    }
+    .param-row { margin-top: 12px; }
+    .param-row label { display: block; margin-bottom: 6px; color: #cbd5e1; font-size: 13px; }
+    .param-row input, .param-row textarea, .param-row select {
+      border-radius: 12px; font-size: 13px; padding: 10px 12px;
+    }
+    .param-row textarea { min-height: 60px; }
+    .param-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    @media (max-width: 1180px) {
+      .main { grid-template-columns: 1fr; }
+      .hero { flex-direction: column; }
+      .hero-right { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <div>
+        <div class="status-pill" id="healthPill">正在检查 OpenCLI 状态…</div>
+        <h1 style="margin-top:16px;">OpenCLI Studio</h1>
+        <p>把命令行能力变成可直接操作的网页工作台。先聚焦高频场景：健康检查、命令执行、公众号文章下载、文件结果管理。</p>
+        <div class="pill-row">
+          <div class="tiny-pill">高频功能优先</div>
+          <div class="tiny-pill">浏览器登录态复用</div>
+          <div class="tiny-pill">结果可直接打开</div>
+          <div class="tiny-pill">适合继续扩展成完整产品</div>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="status-card">
+          <div class="menu-title">系统状态</div>
+          <div class="menu-desc">自动读取 `opencli doctor`，方便快速确认 CLI、Daemon、Extension 是否可用。</div>
+        </div>
+        <div class="stat">
+          <div class="menu-title">当前重点</div>
+          <div class="menu-desc">微信公众号文章下载、命令快速试跑、下载文件管理。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="main">
+      <aside class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>功能导航</h2>
+            <div class="panel-sub">把最常用的入口放在左边，减少找命令成本。</div>
+          </div>
+        </div>
+        <div class="menu-list" id="menuList"></div>
+      </aside>
+
+      <main class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="workspaceTitle">微信公众号下载</h2>
+            <div class="panel-sub" id="workspaceDesc">直接粘贴公众号文章链接，后台自动调用 opencli 下载。</div>
+          </div>
+        </div>
+
+        <div id="weixinPane">
+          <div class="field">
+            <label>文章链接</label>
+            <input id="weixinUrl" placeholder="https://mp.weixin.qq.com/s/..." />
+          </div>
+          <div class="field">
+            <label>当前下载目录</label>
+            <input id="downloadDir" value="/Users/xugang/.openclaw/workspace/opencli-web/downloads/weixin" readonly />
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="downloadBtn">下载文章</button>
+            <button class="btn btn-secondary" id="openDirBtn">打开目录</button>
+            <button class="btn btn-ghost" id="refreshFilesBtn">刷新文件列表</button>
+          </div>
+        </div>
+
+        <div id="commandPane" style="display:none;">
+          <div class="cmd-tabs" id="cmdTabs"></div>
+          <div class="cmd-grid" id="cmdGrid"></div>
+          <div id="cmdParams" style="display:none; margin-top:20px;">
+            <div class="cmd-selected-bar">
+              <span class="cmd-selected-label">当前命令</span>
+              <code class="cmd-preview" id="cmdPreview"></code>
+            </div>
+            <div id="paramFields"></div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="runBtn">▶ 执行命令</button>
+              <button class="btn btn-secondary" id="listBtn">命令总表</button>
+              <button class="btn btn-ghost" id="clearCmdBtn">清空选择</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="doctorPane" style="display:none;">
+          <div class="diag-grid">
+            <div class="diag-item">
+              <div class="diag-head"><span class="dot" id="dotDaemon"></span>Daemon</div>
+              <div class="diag-desc" id="textDaemon">等待检测</div>
+            </div>
+            <div class="diag-item">
+              <div class="diag-head"><span class="dot" id="dotExtension"></span>Extension</div>
+              <div class="diag-desc" id="textExtension">等待检测</div>
+            </div>
+            <div class="diag-item">
+              <div class="diag-head"><span class="dot" id="dotConnectivity"></span>Connectivity</div>
+              <div class="diag-desc" id="textConnectivity">等待检测</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="feedbackBanner" class="banner info" style="display:none;"></div>
+      </main>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>结果与文件</h2>
+            <div class="panel-sub">把终端输出、下载文件、系统诊断都集中到右侧，减少来回切换。</div>
+          </div>
+        </div>
+        <div class="result-card">
+          <div class="result-title">命令输出</div>
+          <pre id="output">等待执行…</pre>
+        </div>
+        <div class="result-card">
+          <div class="result-title">系统诊断</div>
+          <pre id="doctor">等待检查…</pre>
+        </div>
+        <div class="result-card">
+          <div class="result-title">最近下载文件</div>
+          <div class="files" id="downloadLinks"><div class="file-meta">当前还没有下载文件。</div></div>
+          <div class="footer-note">点文件名可直接打开，点"打开目录"可在 Finder 查看完整目录。</div>
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <script>
+    // ── Chinese translations for command names ─────────────────────────────────
+    const CMD_NAME_ZH = {
+      search: '搜索', top: '榜单', hot: '热榜', new: '最新', best: '最佳',
+      ask: '提问', read: '读取', send: '发送', user: '用户', feed: '动态',
+      article: '文章', video: '视频', download: '下载', comments: '评论',
+      timeline: '时间线', profile: '个人页', followers: '粉丝', following: '关注',
+      likes: '点赞', bookmarks: '收藏', posts: '帖子', topics: '话题',
+      notifications: '通知', me: '我的', question: '问题', subreddit: '子版块',
+      frontpage: '首页', popular: '热门', quote: '行情', quotes: '行情',
+      stocks: '股票', ranking: '排名', explore: '发现', trending: '趋势',
+      episode: '单集', podcast: '播客', recommend: '推荐', detail: '详情',
+      dynamic: '动态', history: '历史', favorite: '收藏', favorites: '收藏夹',
+      news: '新闻', book: '图书', notes: '笔记', highlights: '划线',
+      shelf: '书架', reviews: '影评', marks: '标记', photos: '照片',
+      subject: '详情', top250: 'Top250', random: '随机', summary: '摘要',
+      suggest: '建议', episodes: '剧集', replies: '回复', latest: '最新',
+      daily: '签到', member: '用户', node: '节点', nodes: '节点列表',
+      item: '商品详情', book_hot: '图书热榜', movie_hot: '电影热榜',
+      marks: '标记', reviews: '影评', photos: '照片', subject: '详情',
+      top250: 'Top250', random: '随机', summary: '摘要', trending: '趋势',
+      suggest: '建议', episodes: '剧集', user_videos: '用户视频', channel: '频道',
+      transcript: '字幕', subtitles: '字幕', user_comments: '用户评论',
+      user_posts: '用户帖子', bookmark: '书签', upvote: '点赞', downvote: '踩',
+      save: '收藏', unsave: '取消收藏', subscribe: '订阅', unsubscribe: '退订',
+      upvoted: '已点赞', write: '写入', new: '新建', export: '导出',
+      favorites: '收藏', sidebar: '侧边栏', status: '状态', composer: 'Composer',
+      model: '模型切换', extract_code: '提取代码', extract_diff: '提取差异',
+      screenshot: '截图', dump: 'DOM转储', reply: '回复', reply_dm: '回复私信',
+      accept: '接受私信', hide_reply: '隐藏回复', thread: '帖子串',
+      post: '发帖', repost: '转发', follow: '关注', unlike: '取消点赞',
+      unfollow: '取消关注', follow: '关注', notifications: '通知',
+      following: '正在关注', friends: '好友', live: '直播',
+      accept: '接受私信', hide_reply: '隐藏回复', upvote: '踩',
+      downvote: '踩', save: '收藏', unsubscribe: '退订', upvoted: '已点赞',
+      extract_code: '提取代码', extract_diff: '提取差异', composer: 'Composer',
+    };
+
+    function tr(name) {
+      return CMD_NAME_ZH[name] ? `<span class="cmd-card-name-zh">${CMD_NAME_ZH[name]}</span>` : '';
+    }
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    let commandList = [];
+    let selectedCmd = null;
+
+    const CATEGORIES = [
+      { label: '资讯', sites: ['hackernews', 'reddit', 'v2ex', 'twitter', 'weibo', 'bilibili'] },
+      { label: '搜索', sites: ['google', 'wikipedia', 'arxiv', 'stackoverflow', 'zhihu'] },
+      { label: '金融', sites: ['xueqiu', 'yahoo-finance', 'bloomberg'] },
+      { label: '创作', sites: ['xiaohongshu', 'douyin', 'youtube', 'medium', 'devto'] },
+      { label: '效率', sites: ['notion', 'obsidian', 'calendar'] },
+    ];
+
+    const panes = {
+      weixin: document.getElementById('weixinPane'),
+      command: document.getElementById('commandPane'),
+      doctor: document.getElementById('doctorPane')
+    };
+
+    const menuItems = [
+      { key: 'weixin', title: '微信公众号下载', desc: '最适合高频落地场景：粘贴文章链接，直接下载到本地目录。' },
+      { key: 'command', title: '通用命令工作台', desc: '适合试跑 Hacker News、Wikipedia、Arxiv、知乎、B站等命令。' },
+      { key: 'doctor', title: '系统诊断', desc: '查看 opencli 当前健康状态，判断 daemon、扩展和连通性。' }
+    ];
+
+    // ── Shared helpers ────────────────────────────────────────────────────────
+    function setBanner(type, text) {
+      const fb = document.getElementById('feedbackBanner');
+      fb.className = `banner ${type}`; fb.textContent = text; fb.style.display = 'block';
+    }
+    function hideBanner() { document.getElementById('feedbackBanner').style.display = 'none'; }
+
+    function switchPane(key) {
+      document.querySelectorAll('.menu-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.key === key);
+      });
+      Object.entries(panes).forEach(([k, el]) => { el.style.display = k === key ? 'block' : 'none'; });
+      const cur = menuItems.find(i => i.key === key);
+      document.getElementById('workspaceTitle').textContent = cur.title;
+      document.getElementById('workspaceDesc').textContent = cur.desc;
+      hideBanner();
+      if (key === 'command' && commandList.length === 0) loadCommandList();
+    }
+
+    function renderMenu() {
+      document.getElementById('menuList').innerHTML = menuItems.map(item => `
+        <div class="menu-item" data-key="${item.key}">
+          <div class="menu-title">${item.title}</div>
+          <div class="menu-desc">${item.desc}</div>
+        </div>`).join('');
+      document.querySelectorAll('.menu-item').forEach(el => {
+        el.addEventListener('click', () => switchPane(el.dataset.key));
+      });
+      switchPane('weixin');
+    }
+
+    function applyDot(id, ok, text) {
+      const dot = document.getElementById(id);
+      const el = document.getElementById(`text${id.replace('dot', '')}`);
+      dot.classList.remove('ok', 'fail'); dot.classList.add(ok ? 'ok' : 'fail'); el.textContent = text;
+    }
+
+    async function loadHealth() {
+      const res = await fetch('/api/health');
+      const data = await res.json();
+      document.getElementById('doctor').textContent = data.output || '';
+      const pill = document.getElementById('healthPill');
+      pill.textContent = data.ok ? 'OpenCLI 已连接，可直接使用' : 'OpenCLI 状态异常';
+      pill.style.background = data.ok ? 'rgba(34,197,94,.16)' : 'rgba(239,68,68,.16)';
+      pill.style.color = data.ok ? '#dcfce7' : '#fee2e2';
+      const s = data.status || {};
+      applyDot('dotDaemon', !!s.daemon, s.daemon ? 'Daemon 正常运行' : 'Daemon 未正常连接');
+      applyDot('dotExtension', !!s.extension, s.extension ? '扩展已连接' : '扩展当前未连接');
+      applyDot('dotConnectivity', !!s.connectivity, s.connectivity ? '浏览器连通正常' : '浏览器连通失败');
+      if (!data.ok) {
+        const reason = !s.extension ? 'Chrome 扩展当前未连接，请先检查 Chrome 与扩展。'
+          : !s.connectivity ? '浏览器连通失败，请查看系统诊断。'
+          : 'OpenCLI 当前状态异常，请先查看系统诊断。';
+        setBanner('error', reason);
+      }
+    }
+
+    function renderFiles(files) {
+      const html = files.length ? files.map(f => `
+        <div class="file-item">
+          <div>
+            <a href="${f.href || '#'}" target="_blank">${f.title}</a>
+            <div class="file-meta">${f.markdown ? '打开 ' + f.markdown : '未识别到 markdown 文件'}</div>
+          </div>
+        </div>`).join('') : '<div class="file-meta">当前还没有下载文件。</div>';
+      document.getElementById('downloadLinks').innerHTML = html;
+    }
+
+    async function refreshFiles() {
+      const res = await fetch('/api/download-files');
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.files)) renderFiles(data.files);
+    }
+
+    // ── Command pane ───────────────────────────────────────────────────────────
+    async function loadCommandList() {
+      const res = await fetch('/api/list');
+      const data = await res.json();
+      if (!data.ok) return;
+      const lines = data.output.split('\n');
+      const re = /^\s{2,}([\w-]+)\s+([^\s-]+)\s*(?:\[[^\]]+\])?\s*(?:[-–—])\s*(.+)$/;
+      let curSite = '';
+      commandList = [];
+      for (const line of lines) {
+        const sm = line.match(/^  (\w[\w-]*)$/);
+        if (sm) { curSite = sm[1]; continue; }
+        const m = line.match(re);
+        if (m && curSite) commandList.push({ site: curSite, name: m[1], desc: m[3].trim() });
+      }
+      renderCmdTabs('资讯');
+    }
+
+    function renderCmdTabs(activeCat) {
+      const tabs = document.getElementById('cmdTabs');
+      tabs.innerHTML = CATEGORIES.map(cat =>
+        `<div class="cmd-tab${cat.label === activeCat ? ' active' : ''}" data-cat="${cat.label}">${cat.label}</div>`
+      ).join('');
+      tabs.querySelectorAll('.cmd-tab').forEach(t => t.addEventListener('click', () => renderCmdTabs(t.dataset.cat)));
+      const sites = CATEGORIES.find(c => c.label === activeCat)?.sites || [];
+      renderCmdGrid(sites);
+    }
+
+    function renderCmdGrid(sites) {
+      const grid = document.getElementById('cmdGrid');
+      const filtered = commandList.filter(c => sites.includes(c.site));
+      grid.innerHTML = filtered.map(cmd => `
+        <div class="cmd-card" data-site="${cmd.site}" data-name="${cmd.name}" data-desc="${cmd.desc}">
+          <div class="cmd-card-name">${cmd.name}${tr(cmd.name)}</div>
+          <div class="cmd-card-site">${cmd.site}</div>
+          <div class="cmd-card-desc">${cmd.desc}</div>
+        </div>`).join('');
+      grid.querySelectorAll('.cmd-card').forEach(c => c.addEventListener('click', () => selectCmd(c)));
+    }
+
+    function selectCmd(card) {
+      document.querySelectorAll('.cmd-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedCmd = { site: card.dataset.site, name: card.dataset.name, desc: card.dataset.desc };
+      document.getElementById('cmdParams').style.display = 'block';
+      document.getElementById('cmdPreview').textContent = `opencli ${selectedCmd.site} ${selectedCmd.name}`;
+      renderParamFields();
+    }
+
+    function renderParamFields() {
+      const container = document.getElementById('paramFields');
+      const args = [
+        { key: 'limit', label: '数量限制', hint: '如：5' },
+        { key: 'query', label: '搜索关键词', hint: '如：OpenAI' },
+        { key: 'url', label: '文章/内容链接', hint: '完整 URL' },
+        { key: 'name', label: '用户名 / ID', hint: '如：username' },
+        { key: 'id', label: '内容 ID', hint: '如：abc123' },
+      ];
+      container.innerHTML = `<div class="param-row"><label style="color:var(--muted);font-size:12px;">以下参数留空即不传，自动拼接到命令中</label></div>` +
+        args.map(a => `
+          <div class="param-row">
+            <label>${a.label} <span style="color:var(--muted);font-size:11px;">--${a.key}</span></label>
+            <input type="text" data-key="${a.key}" placeholder="${a.hint}" />
+          </div>`).join('');
+      container.querySelectorAll('input').forEach(inp => inp.addEventListener('input', updatePreview));
+    }
+
+    function updatePreview() {
+      const parts = [];
+      document.querySelectorAll('#paramFields input').forEach(inp => {
+        if (inp.value.trim()) parts.push(`--${inp.dataset.key}=${inp.value.trim()}`);
+      });
+      document.getElementById('cmdPreview').textContent =
+        `opencli ${selectedCmd.site} ${selectedCmd.name}${parts.length ? ' ' + parts.join(' ') : ''}`;
+    }
+
+    function getArgs() {
+      const args = [];
+      document.querySelectorAll('#paramFields input').forEach(inp => {
+        if (inp.value.trim()) { args.push(`--${inp.dataset.key}`, inp.value.trim()); }
+      });
+      return args;
+    }
+
+    document.getElementById('runBtn').addEventListener('click', async () => {
+      if (!selectedCmd) { setBanner('error', '请先从上方选择一个命令。'); return; }
+      setBanner('info', '命令执行中…');
+      const args = getArgs();
+      document.getElementById('output').textContent = `▶ opencli ${selectedCmd.site} ${selectedCmd.name} ${args.join(' ')}\n\n执行中…`;
+      const res = await fetch('/api/run', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site: selectedCmd.site, command: selectedCmd.name, args }),
+      });
+      const data = await res.json();
+      const out = (data.stdout || '') + (data.stderr ? '\n' + data.stderr : '') + (data.message ? '\n' + data.message : '');
+      document.getElementById('output').textContent = `▶ opencli ${selectedCmd.site} ${selectedCmd.name} ${args.join(' ')}\n\n${out}`;
+      setBanner(data.ok ? 'success' : 'error', data.ok ? '命令执行完成。' : '命令执行失败，请查看输出区。');
+    });
+
+    document.getElementById('clearCmdBtn').addEventListener('click', () => {
+      selectedCmd = null;
+      document.querySelectorAll('.cmd-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById('cmdParams').style.display = 'none';
+    });
+
+    document.getElementById('listBtn').addEventListener('click', async () => {
+      setBanner('info', '正在加载命令总表…');
+      document.getElementById('output').textContent = '加载命令总表…';
+      const res = await fetch('/api/list');
+      const data = await res.json();
+      document.getElementById('output').textContent = data.output || data.message || '无输出';
+      setBanner(data.ok ? 'success' : 'error', data.ok ? '命令总表已加载。' : '命令总表加载失败。');
+    });
+
+    // ── Weixin pane ─────────────────────────────────────────────────────────
+    document.getElementById('downloadBtn').addEventListener('click', async () => {
+      const url = document.getElementById('weixinUrl').value.trim();
+      if (!url) { setBanner('error', '请先输入公众号文章链接。'); return; }
+      setBanner('info', '正在下载公众号文章…');
+      document.getElementById('output').textContent = '正在下载微信公众号文章…';
+      const res = await fetch('/api/weixin/download', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      document.getElementById('output').textContent =
+        (data.stdout || '') + (data.stderr ? '\n' + data.stderr : '') + (data.message ? '\n' + data.message : '');
+      if (data.ok) await refreshFiles();
+      setBanner(data.ok ? 'success' : 'error', data.ok ? '文章已下载到当前目录。' : '下载失败，请查看输出区。');
+    });
+
+    document.getElementById('openDirBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/open-download-dir');
+      const data = await res.json();
+      document.getElementById('output').textContent =
+        data.ok ? `已尝试打开目录：${data.directory}` : (data.message || '打开目录失败');
+      setBanner(data.ok ? 'success' : 'error',
+        data.ok ? '已触发打开下载目录。若 Finder 没弹出，可先点刷新文件列表。' : '打开目录失败。');
+    });
+
+    document.getElementById('refreshFilesBtn').addEventListener('click', async () => {
+      await refreshFiles();
+      setBanner('success', '文件列表已刷新。');
+    });
+
+    // ── Boot ───────────────────────────────────────────────────────────────
+    renderMenu();
+    loadHealth().then(refreshFiles).catch(err => {
+      document.getElementById('doctor').textContent = String(err);
+      const pill = document.getElementById('healthPill');
+      pill.textContent = 'OpenCLI 状态检查失败';
+      pill.style.background = 'rgba(239,68,68,.16)'; pill.style.color = '#fee2e2';
+      setBanner('error', 'OpenCLI 状态检查失败，请查看系统诊断。');
+    });
+  </script>
+</body>
+</html>
